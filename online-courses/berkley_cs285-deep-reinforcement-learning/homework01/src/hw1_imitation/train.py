@@ -1,6 +1,7 @@
 """Train and evaluate a Push-T imitation policy."""
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -9,7 +10,6 @@ from typing import Any
 import numpy as np
 import torch
 import tyro
-import wandb
 from torch.utils.data import DataLoader
 
 from hw1_imitation.data import (
@@ -44,15 +44,15 @@ class TrainConfig:
     num_epochs: int = 400
     # How often to run evaluation, measured in training steps.
     eval_interval: int = 10_000
+    # Number of evaluation rollouts to record. Set to zero to skip videos.
     num_video_episodes: int = 5
+    # Rollout video width and height in pixels.
     video_size: tuple[int, int] = (256, 256)
     # How often to log training metrics, measured in training steps.
     log_interval: int = 100
     # Random seed.
     seed: int = 42
-    # WandB project name.
-    wandb_project: str = "hw1-imitation"
-    # Experiment name suffix for logging and WandB.
+    # Experiment name suffix for local output.
     exp_name: str | None = None
 
 def parse_train_config(
@@ -116,18 +116,17 @@ def run_training(config: TrainConfig) -> None:
         hidden_dims=config.hidden_dims,
     ).to(device)
 
-    exp_name = f"seed_{config.seed}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    exp_name = f"seed_{config.seed}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
     if config.exp_name is not None:
         exp_name += f"_{config.exp_name}"
     log_dir = Path(LOGDIR_PREFIX) / exp_name
-    wandb.init(
-        project=config.wandb_project, config=config_to_dict(config), name=exp_name
-    )
     logger = Logger(log_dir)
+    (log_dir / "config.json").write_text(
+        json.dumps(config_to_dict(config), indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"Saving local outputs to {log_dir}")
 
     ### TODO: PUT YOUR MAIN TRAINING LOOP HERE ###
-
-    logger.dump_for_grading()
 
 
 def main() -> None:
